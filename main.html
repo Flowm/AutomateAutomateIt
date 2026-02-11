@@ -74,6 +74,65 @@
 			margin-top: 4rem;
 			font-size: 1.2rem;
 		}
+		/* Production tree collapsible nodes */
+		.prod-tree ul {
+			margin: 0;
+			padding: 0 0 0 1rem;
+			list-style: none;
+		}
+		.prod-tree > ul {
+			padding-left: 0;
+		}
+		.prod-tree li {
+			padding: 2px 0;
+			border-left: 1px solid #444;
+			padding-left: 1rem;
+			position: relative;
+		}
+		.prod-tree li::before {
+			content: '';
+			position: absolute;
+			left: 0;
+			top: 14px;
+			width: 0.8rem;
+			border-top: 1px solid #444;
+		}
+		.prod-tree li:last-child {
+			border-left-color: transparent;
+		}
+		.prod-tree li:last-child::after {
+			content: '';
+			position: absolute;
+			left: 0;
+			top: 0;
+			height: 14px;
+			border-left: 1px solid #444;
+		}
+		.prod-tree summary {
+			cursor: pointer;
+			list-style: none;
+			padding: 2px 0;
+			user-select: none;
+		}
+		.prod-tree summary::before {
+			content: '▶';
+			display: inline-block;
+			margin-right: 6px;
+			font-size: 0.7em;
+			color: #ffb347;
+			transition: transform 0.15s ease;
+			transform: rotate(0deg);
+		}
+		.prod-tree details[open] > summary::before {
+			transform: rotate(90deg);
+		}
+		.prod-tree .tree-leaf {
+			color: #ccc;
+		}
+		.prod-tree .tree-building {
+			color: #aab;
+			font-size: 0.95em;
+		}
 	</style>
 </head>
 <body>
@@ -1004,17 +1063,17 @@ const itemsLoadedPromise = (async function loadData() {
 					// Only fail if not available and not producible (no recipe)
 					if (availableItems.length && !availableItems.includes(itemKey) && getRecipesForItem(itemKey).length === 0) {
 						console.log(`Cannot make ${item.name}: not in available items and no recipe.`);
-						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
+						return `<li class="tree-leaf" style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
 					}
 					if (typeof availableAmounts[itemKey] !== 'undefined' && requiredRate > availableAmounts[itemKey]) {
 						console.log(`Cannot make ${item.name}: need ${requiredRate}, have ${availableAmounts[itemKey]}`);
-						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${fmtNum(requiredRate)} <b>${item.name}</b> (need ${fmtNum(requiredRate)}, have ${fmtNum(availableAmounts[itemKey])})</li>`;
+						return `<li class="tree-leaf" style='color:#f55;'>${itemIconHtml(itemKey)}${fmtNum(requiredRate)} <b>${item.name}</b> (need ${fmtNum(requiredRate)}, have ${fmtNum(availableAmounts[itemKey])})</li>`;
 					}
-					return `<li>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+					return `<li class="tree-leaf">${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 				}
-				let html = `<li>`;
-				html += `${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}`;
-				html += `<ul style="margin:0.5rem 0 0 0;">`;
+				let html = `<li><details open>`;
+				html += `<summary>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</summary>`;
+				html += `<ul>`;
 				   plans.forEach((plan, i) => {
 					   const recipe = plan.recipe;
 					   const amount = plan.amount;
@@ -1034,7 +1093,7 @@ const itemsLoadedPromise = (async function loadData() {
 						   totals.space += totalSpace;
 						   totals.buildings += buildingCount;
 					   }
-					   html += `<li><b>${fmtNum(buildingCount)}</b> x <span>${building ? building.name : 'Unknown Building'}</span> &mdash; <span>Power: <b>${fmtNum(totalPower)}</b></span>, <span>Space: <b>${fmtNum(totalSpace)}</b></span> <span style='color:#aaa'>(via ${recipe.name}${plans.length > 1 ? `, ${fmtNum(used)}/min` : ''}${amount > used ? `, ${fmtNum(amount)}/min produced` : ''}${isOverclocked ? ', Overclocked' : ''})</span></li>`;
+					   html += `<li class="tree-building"><b>${fmtNum(buildingCount)}</b> x <span>${building ? building.name : 'Unknown Building'}</span> &mdash; Power: <b>${fmtNum(totalPower)}</b>, Space: <b>${fmtNum(totalSpace)}</b> <span style='color:#666'>(via ${recipe.name}${plans.length > 1 ? `, ${fmtNum(used)}/min` : ''}${amount > used ? `, ${fmtNum(amount)}/min produced` : ''}${isOverclocked ? ', Overclocked' : ''})</span></li>`;
 					   recipe.inputs.forEach(input => {
 						   const inputType = items[input.item]?.type;
 						   const inputHasRecipe = getRecipesForItem(input.item).length > 0;
@@ -1048,23 +1107,23 @@ const itemsLoadedPromise = (async function loadData() {
 								   if (inputHasRecipe) {
 									   html += buildInputTree(input.item, inputRate, depth + 1, totals, producedNonsolids, excessPool, requirements, fullRequirements);
 								   } else {
-									   html += `<li>${itemIconHtml(input.item)}<b>${items[input.item].name}</b></li>`;
+									   html += `<li class="tree-leaf">${itemIconHtml(input.item)}<b>${items[input.item].name}</b></li>`;
 									   // Nonsolids without a recipe are externally supplied
 									   requirements[input.item] = (requirements[input.item] || 0) + inputRate;
 								   }
 							   } else {
-								   html += `<li>${itemIconHtml(input.item)}<b>${items[input.item].name}</b> (already produced)</li>`;
+								   html += `<li class="tree-leaf">${itemIconHtml(input.item)}<b>${items[input.item].name}</b> (already produced)</li>`;
 							   }
 						   } else if (inputHasRecipe) {
 							   html += buildInputTree(input.item, inputRate, depth + 1, totals, producedNonsolids, excessPool, requirements, fullRequirements);
 						   } else {
-							   html += `<li>${itemIconHtml(input.item)}${fmtNum(inputRate)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+							   html += `<li class="tree-leaf">${itemIconHtml(input.item)}${fmtNum(inputRate)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 							   // Base item with no recipe: add to requirements
 							   requirements[input.item] = (requirements[input.item] || 0) + inputRate;
 						   }
 					   });
 				   });
-				html += `</ul></li>`;
+				html += `</ul></details></li>`;
 				return html;
 			}
 
@@ -1115,9 +1174,12 @@ const itemsLoadedPromise = (async function loadData() {
 					    <b>Full bill of materials (incl. intermediates)</b>
 						${fullReqListHtml}
 					</div>
-					<ul style="margin:0.5rem 0 0 0;">
-					    ${treeHtml}
-					</ul>
+					<div style="margin-top:1rem;margin-bottom:0.5rem;font-size:1.1rem;">
+					    <b>Production tree</b>
+						<div class="prod-tree">
+							<ul>${treeHtml}</ul>
+						</div>
+					</div>
 				`;
 			}
 			renderTreeAutoOverclock();
