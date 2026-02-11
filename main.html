@@ -982,6 +982,11 @@ const itemsLoadedPromise = (async function loadData() {
 				return null;
 			}
 
+			// Formats a number as an integer when whole, otherwise with up to 2 decimal places
+			function fmtNum(n) {
+				return n % 1 === 0 ? n.toString() : n.toFixed(2);
+			}
+
 			function itemIconHtml(key) {
 				const icon = items[key]?.icon;
 				return icon ? `<img src="${icon}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;">` : '';
@@ -999,16 +1004,16 @@ const itemsLoadedPromise = (async function loadData() {
 					// Only fail if not available and not producible (no recipe)
 					if (availableItems.length && !availableItems.includes(itemKey) && getRecipesForItem(itemKey).length === 0) {
 						console.log(`Cannot make ${item.name}: not in available items and no recipe.`);
-						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
+						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
 					}
 					if (typeof availableAmounts[itemKey] !== 'undefined' && requiredRate > availableAmounts[itemKey]) {
 						console.log(`Cannot make ${item.name}: need ${requiredRate}, have ${availableAmounts[itemKey]}`);
-						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate.toFixed(2)} <b>${item.name}</b> (need ${requiredRate}, have ${availableAmounts[itemKey]})</li>`;
+						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${fmtNum(requiredRate)} <b>${item.name}</b> (need ${fmtNum(requiredRate)}, have ${fmtNum(availableAmounts[itemKey])})</li>`;
 					}
-					return `<li>${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+					return `<li>${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 				}
 				let html = `<li>`;
-				html += `${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}`;
+				html += `${itemIconHtml(itemKey)}${requiredRate ? fmtNum(requiredRate) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}`;
 				html += `<ul style="margin:0.5rem 0 0 0;">`;
 				   plans.forEach((plan, i) => {
 					   const recipe = plan.recipe;
@@ -1029,7 +1034,7 @@ const itemsLoadedPromise = (async function loadData() {
 						   totals.space += totalSpace;
 						   totals.buildings += buildingCount;
 					   }
-					   html += `<li><b>${buildingCount}</b> x <span>${building ? building.name : 'Unknown Building'}</span> &mdash; <span>Power: <b>${totalPower.toFixed(2)}</b></span>, <span>Space: <b>${totalSpace.toFixed(2)}</b></span> <span style='color:#aaa'>(via ${recipe.name}${plans.length > 1 ? `, ${used.toFixed(2)}/min` : ''}${amount > used ? `, ${amount.toFixed(2)}/min produced` : ''}${isOverclocked ? ', Overclocked' : ''})</span></li>`;
+					   html += `<li><b>${fmtNum(buildingCount)}</b> x <span>${building ? building.name : 'Unknown Building'}</span> &mdash; <span>Power: <b>${fmtNum(totalPower)}</b></span>, <span>Space: <b>${fmtNum(totalSpace)}</b></span> <span style='color:#aaa'>(via ${recipe.name}${plans.length > 1 ? `, ${fmtNum(used)}/min` : ''}${amount > used ? `, ${fmtNum(amount)}/min produced` : ''}${isOverclocked ? ', Overclocked' : ''})</span></li>`;
 					   recipe.inputs.forEach(input => {
 						   const inputType = items[input.item]?.type;
 						   const inputHasRecipe = getRecipesForItem(input.item).length > 0;
@@ -1053,7 +1058,7 @@ const itemsLoadedPromise = (async function loadData() {
 						   } else if (inputHasRecipe) {
 							   html += buildInputTree(input.item, inputRate, depth + 1, totals, producedNonsolids, excessPool, requirements, fullRequirements);
 						   } else {
-							   html += `<li>${itemIconHtml(input.item)}${inputRate.toFixed(2)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+							   html += `<li>${itemIconHtml(input.item)}${fmtNum(inputRate)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 							   // Base item with no recipe: add to requirements
 							   requirements[input.item] = (requirements[input.item] || 0) + inputRate;
 						   }
@@ -1074,13 +1079,13 @@ const itemsLoadedPromise = (async function loadData() {
 				const reqEntries = Object.entries(requirements);
 				reqEntries.sort((a, b) => items[a[0]].name.localeCompare(items[b[0]].name));
 				const reqListHtml = reqEntries.length
-					? `<ul style="margin:0.5rem 0 0 0;">${reqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
+					? `<ul style="margin:0.5rem 0 0 0;">${reqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${fmtNum(val)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
 					: '<div style="color:#888;">No external items required.</div>';
 				// Build full Bill of Materials (including intermediates)
 				const fullReqEntries = Object.entries(fullRequirements);
 				fullReqEntries.sort((a, b) => items[a[0]].name.localeCompare(items[b[0]].name));
 				const fullReqListHtml = fullReqEntries.length
-					? `<ul style=\"margin:0.5rem 0 0 0;\">${fullReqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
+					? `<ul style=\"margin:0.5rem 0 0 0;\">${fullReqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${fmtNum(val)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
 					: '<div style=\"color:#888;\">No inputs required.</div>';
 				let planTreeEl = document.getElementById('plan-tree-html');
 				if (!planTreeEl) {
@@ -1098,9 +1103,9 @@ const itemsLoadedPromise = (async function loadData() {
 						<b>${rate}</b> <span>${items[selectedItem].name}</span> per minute
 					</div>
 					<div style="margin-bottom:1rem;font-size:1.1rem;">
-						Total Power: <b>${totals.power.toFixed(2)}</b> &nbsp; | &nbsp;
-						Total Space: <b>${totals.space.toFixed(2)}</b> &nbsp; | &nbsp;
-						Total Buildings: <b>${totals.buildings.toFixed(2)}</b>
+						Total Power: <b>${fmtNum(totals.power)}</b> &nbsp; | &nbsp;
+						Total Space: <b>${fmtNum(totals.space)}</b> &nbsp; | &nbsp;
+						Total Buildings: <b>${fmtNum(totals.buildings)}</b>
 					</div>
 					<div style="margin-bottom:0.5rem;font-size:1.1rem;">
 						<b>Required items per minute</b>
@@ -1129,7 +1134,7 @@ const itemsLoadedPromise = (async function loadData() {
 					if (item.icon) {
 						nodeObj = {
 							id: nodeId,
-							label: showRate ? `${item.name}\n${requiredRate ? requiredRate.toFixed(2) : ''}${depth === 0 ? ' /min' : ''}` : `${item.name}`,
+							label: showRate ? `${item.name}\n${requiredRate ? fmtNum(requiredRate) : ''}${depth === 0 ? ' /min' : ''}` : `${item.name}`,
 							shape: 'image',
 							image: item.icon,
 							color: '#ffb347',
@@ -1139,7 +1144,7 @@ const itemsLoadedPromise = (async function loadData() {
 					} else {
 						nodeObj = {
 							id: nodeId,
-							label: showRate ? `${item.name}\n${requiredRate ? requiredRate.toFixed(2) : ''}${depth === 0 ? ' /min' : ''}` : `${item.name}`,
+							label: showRate ? `${item.name}\n${requiredRate ? fmtNum(requiredRate) : ''}${depth === 0 ? ' /min' : ''}` : `${item.name}`,
 							shape: 'box',
 							color: '#ffb347',
 							font: { color: '#fff', size: 18, multi: true },
@@ -1152,7 +1157,7 @@ const itemsLoadedPromise = (async function loadData() {
 					nodeMap[nodeId].rate += requiredRate;
 					nodeMap[nodeId].count += 1;
 					let showRate = item.type !== 'nonsolid';
-					nodeMap[nodeId].label = showRate ? `${item.name}\n${nodeMap[nodeId].rate.toFixed(2)}${depth === 0 ? ' /min' : ''}` : `${item.name}`;
+					nodeMap[nodeId].label = showRate ? `${item.name}\n${fmtNum(nodeMap[nodeId].rate)}${depth === 0 ? ' /min' : ''}` : `${item.name}`;
 				}
 				// Note: intentionally do not add an edge from current node to parent here.
 				// All edges are drawn from input (child) -> current node to avoid bidirectional/circular arrows.
@@ -1172,7 +1177,7 @@ const itemsLoadedPromise = (async function loadData() {
 							const inputItemObj = items[input.item];
 							if (!inputItemObj) {
 								console.log(`Unknown item in graph: ${input.item}`);
-								nodeMap[childId] = { id: childId, label: `Unknown: ${input.item}\n${inputRate ? inputRate.toFixed(2) : ''}`, shape: 'ellipse', color: '#f55', font: { color: '#23272b', size: 16 }, rate: inputRate, count: 1, parents: new Set() };
+								nodeMap[childId] = { id: childId, label: `Unknown: ${input.item}\n${inputRate ? fmtNum(inputRate) : ''}`, shape: 'ellipse', color: '#f55', font: { color: '#23272b', size: 16 }, rate: inputRate, count: 1, parents: new Set() };
 								nodes.push(nodeMap[childId]);
 							} else {
 								let nodeObj;
@@ -1180,7 +1185,7 @@ const itemsLoadedPromise = (async function loadData() {
 								if (inputItemObj.icon) {
 									nodeObj = {
 										id: childId,
-										label: showRate ? `${inputItemObj.name}\n${inputRate ? inputRate.toFixed(2) : ''}${depth === 0 ? ' /min' : ''}` : `${inputItemObj.name}`,
+										label: showRate ? `${inputItemObj.name}\n${inputRate ? fmtNum(inputRate) : ''}${depth === 0 ? ' /min' : ''}` : `${inputItemObj.name}`,
 										shape: 'image',
 										image: inputItemObj.icon,
 										color: inputType === 'nonsolid' ? '#4fc3f7' : '#fff',
@@ -1190,7 +1195,7 @@ const itemsLoadedPromise = (async function loadData() {
 								} else {
 									nodeObj = {
 										id: childId,
-										label: showRate ? `${inputItemObj.name}\n${inputRate ? inputRate.toFixed(2) : ''}${depth === 0 ? ' /min' : ''}` : `${inputItemObj.name}`,
+										label: showRate ? `${inputItemObj.name}\n${inputRate ? fmtNum(inputRate) : ''}${depth === 0 ? ' /min' : ''}` : `${inputItemObj.name}`,
 										shape: 'ellipse',
 										color: inputType === 'nonsolid' ? '#4fc3f7' : '#fff',
 										font: { color: '#23272b', size: 16, multi: true },
@@ -1206,7 +1211,7 @@ const itemsLoadedPromise = (async function loadData() {
 							// Update label to show combined rate, but hide for nonsolid
 							let labelName = nodeMap[childId].label.split('\n')[0];
 							let showRate = items[input.item]?.type !== 'nonsolid';
-							nodeMap[childId].label = showRate ? `${labelName}\n${nodeMap[childId].rate.toFixed(2)}${depth === 0 ? ' /min' : ''}` : `${labelName}`;
+							nodeMap[childId].label = showRate ? `${labelName}\n${fmtNum(nodeMap[childId].rate)}${depth === 0 ? ' /min' : ''}` : `${labelName}`;
 						}
 						// Label edges with building used; combine labels if multiple
 						const buildingName = buildings[recipe.building]?.name || recipe.building;
