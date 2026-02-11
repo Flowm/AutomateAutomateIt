@@ -982,6 +982,11 @@ const itemsLoadedPromise = (async function loadData() {
 				return null;
 			}
 
+			function itemIconHtml(key) {
+				const icon = items[key]?.icon;
+				return icon ? `<img src="${icon}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;">` : '';
+			}
+
 			// Recursive function to build input tree
 			function buildInputTree(itemKey, requiredRate, depth = 0, totals = { power: 0, space: 0, buildings: 0 }, producedNonsolids = {}, excessPool = {}, requirements = {}, fullRequirements = {}) {
 				const item = items[itemKey];
@@ -994,17 +999,17 @@ const itemsLoadedPromise = (async function loadData() {
 					// Only fail if not available and not producible (no recipe)
 					if (availableItems.length && !availableItems.includes(itemKey) && getRecipesForItem(itemKey).length === 0) {
 						console.log(`Cannot make ${item.name}: not in available items and no recipe.`);
-						return `<li style='color:#f55;'>${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
+						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b> (not available and no recipe)</li>`;
 					}
 					if (typeof availableAmounts[itemKey] !== 'undefined' && requiredRate > availableAmounts[itemKey]) {
 						console.log(`Cannot make ${item.name}: need ${requiredRate}, have ${availableAmounts[itemKey]}`);
-						return `<li style='color:#f55;'>${requiredRate.toFixed(2)} <b>${item.name}</b> (need ${requiredRate}, have ${availableAmounts[itemKey]})</li>`;
+						return `<li style='color:#f55;'>${itemIconHtml(itemKey)}${requiredRate.toFixed(2)} <b>${item.name}</b> (need ${requiredRate}, have ${availableAmounts[itemKey]})</li>`;
 					}
-					return `<li>${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+					return `<li>${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 				}
 				let html = `<li>`;
-				html += `${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}`;
-				html += `<ul style=\"margin:0.5rem 0 0 1.5rem;\">`;
+				html += `${itemIconHtml(itemKey)}${requiredRate ? requiredRate.toFixed(2) + ' ' : ''}<b>${item.name}</b>${depth === 0 ? ' per minute' : ''}`;
+				html += `<ul style="margin:0.5rem 0 0 0;">`;
 				   plans.forEach((plan, i) => {
 					   const recipe = plan.recipe;
 					   const amount = plan.amount;
@@ -1038,17 +1043,17 @@ const itemsLoadedPromise = (async function loadData() {
 								   if (inputHasRecipe) {
 									   html += buildInputTree(input.item, inputRate, depth + 1, totals, producedNonsolids, excessPool, requirements, fullRequirements);
 								   } else {
-									   html += `<li><b>${items[input.item].name}</b></li>`;
+									   html += `<li>${itemIconHtml(input.item)}<b>${items[input.item].name}</b></li>`;
 									   // Nonsolids without a recipe are externally supplied
 									   requirements[input.item] = (requirements[input.item] || 0) + inputRate;
 								   }
 							   } else {
-								   html += `<li><b>${items[input.item].name}</b> (already produced)</li>`;
+								   html += `<li>${itemIconHtml(input.item)}<b>${items[input.item].name}</b> (already produced)</li>`;
 							   }
 						   } else if (inputHasRecipe) {
 							   html += buildInputTree(input.item, inputRate, depth + 1, totals, producedNonsolids, excessPool, requirements, fullRequirements);
 						   } else {
-							   html += `<li>${inputRate.toFixed(2)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
+							   html += `<li>${itemIconHtml(input.item)}${inputRate.toFixed(2)} <b>${items[input.item].name}</b>${depth === 0 ? ' per minute' : ''}</li>`;
 							   // Base item with no recipe: add to requirements
 							   requirements[input.item] = (requirements[input.item] || 0) + inputRate;
 						   }
@@ -1069,13 +1074,13 @@ const itemsLoadedPromise = (async function loadData() {
 				const reqEntries = Object.entries(requirements);
 				reqEntries.sort((a, b) => items[a[0]].name.localeCompare(items[b[0]].name));
 				const reqListHtml = reqEntries.length
-					? `<ul style="margin:0.5rem 0 0 1.5rem;">${reqEntries.map(([key, val]) => `<li>${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
+					? `<ul style="margin:0.5rem 0 0 0;">${reqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
 					: '<div style="color:#888;">No external items required.</div>';
 				// Build full Bill of Materials (including intermediates)
 				const fullReqEntries = Object.entries(fullRequirements);
 				fullReqEntries.sort((a, b) => items[a[0]].name.localeCompare(items[b[0]].name));
 				const fullReqListHtml = fullReqEntries.length
-					? `<ul style=\"margin:0.5rem 0 0 1.5rem;\">${fullReqEntries.map(([key, val]) => `<li>${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
+					? `<ul style=\"margin:0.5rem 0 0 0;\">${fullReqEntries.map(([key, val]) => `<li>${itemIconHtml(key)}${val.toFixed(2)} <b>${items[key]?.name || key}</b> per minute</li>`).join('')}</ul>`
 					: '<div style=\"color:#888;\">No inputs required.</div>';
 				let planTreeEl = document.getElementById('plan-tree-html');
 				if (!planTreeEl) {
@@ -1093,15 +1098,21 @@ const itemsLoadedPromise = (async function loadData() {
 						<b>${rate}</b> <span>${items[selectedItem].name}</span> per minute
 					</div>
 					<div style="margin-bottom:1rem;font-size:1.1rem;">
-						Total Power: <b>${totals.power.toFixed(2)}</b> &nbsp; | &nbsp; Total Space: <b>${totals.space.toFixed(2)}</b> &nbsp; | &nbsp; Total Buildings: <b>${totals.buildings.toFixed(2)}</b>
+						Total Power: <b>${totals.power.toFixed(2)}</b> &nbsp; | &nbsp;
+						Total Space: <b>${totals.space.toFixed(2)}</b> &nbsp; | &nbsp;
+						Total Buildings: <b>${totals.buildings.toFixed(2)}</b>
 					</div>
 					<div style="margin-bottom:0.5rem;font-size:1.1rem;">
 						<b>Required items per minute</b>
-					<div style=\"margin-top:1rem;margin-bottom:0.5rem;font-size:1.1rem;\">\n                        <b>Full bill of materials (incl. intermediates)</b>\n                    </div>
-					${fullReqListHtml}
+						${reqListHtml}
 					</div>
-					${reqListHtml}
-					<ul style="margin:0.5rem 0 0 1.5rem;">${treeHtml}</ul>
+					<div style="margin-top:1rem;margin-bottom:0.5rem;font-size:1.1rem;">
+					    <b>Full bill of materials (incl. intermediates)</b>
+						${fullReqListHtml}
+					</div>
+					<ul style="margin:0.5rem 0 0 0;">
+					    ${treeHtml}
+					</ul>
 				`;
 			}
 			renderTreeAutoOverclock();
